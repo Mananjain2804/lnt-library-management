@@ -1,1436 +1,2701 @@
 {
   "info": {
     "name": "Library Catalog, Membership and Lending System",
-    "description": "CRUD, validation and business-rule tests. Run in order (Collection Runner or `npx newman run`). Requires the API on {{baseUrl}}.",
+    "description": "Authentication, CRUD, validation, concurrency (versions) and business-rule tests. Run the folders in order.\nSet the staff logins first (they are not stored here): librarianUsername, librarianPassword, assistantUsername, assistantPassword,\nas collection variables in Postman, or with --env-var in Newman (see README).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "librarianUsername",
+      "value": ""
+    },
+    {
+      "key": "librarianPassword",
+      "value": ""
+    },
+    {
+      "key": "assistantUsername",
+      "value": ""
+    },
+    {
+      "key": "assistantPassword",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.method !== \"GET\" && pm.collectionVariables.get(\"xsrf\")) pm.request.headers.upsert({ key: \"X-XSRF-TOKEN\", value: pm.collectionVariables.get(\"xsrf\") });"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const tokens = pm.response.headers.all().filter(h => h.key.toLowerCase() === \"set-cookie\" && h.value.startsWith(\"XSRF-TOKEN=\"))",
+          "  .map(h => decodeURIComponent(h.value.split(\";\")[0].slice(\"XSRF-TOKEN=\".length))).filter(v => v);",
+          "if (tokens.length) pm.collectionVariables.set(\"xsrf\", tokens[tokens.length - 1]); // login clears the old token, then issues a new one"
+        ]
+      }
     }
   ],
   "item": [
     {
-      "name": "01 Dashboard stats",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/dashboard"
-      },
-      "event": [
+      "name": "0 Authentication",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"has counts\", () => pm.expect(j).to.include.keys(\"availableCopies\",\"activeLoans\",\"overdueLoans\"));"
-            ]
-          }
+          "name": "Who am I - not signed in (401, issues CSRF cookie)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"message mentions 'sign in'\", () => pm.expect(pm.response.json().message).to.include(\"sign in\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return t.getFullYear() + \"-\" + String(t.getMonth() + 1).padStart(2, \"0\") + \"-\" + String(t.getDate()).padStart(2, \"0\"); };",
+                  "const ts = String(Date.now());",
+                  "pm.collectionVariables.set(\"ts10\", ts.slice(-10));",
+                  "pm.collectionVariables.set(\"ts8\", ts.slice(-8));",
+                  "pm.collectionVariables.set(\"renewDate\", d(10));",
+                  "pm.collectionVariables.set(\"tooFarDate\", d(30));",
+                  "pm.collectionVariables.set(\"pickupDate\", d(7));",
+                  "pm.collectionVariables.set(\"holdDate\", d(30));"
+                ]
+              }
+            }
+          ]
         },
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const ts = String(Date.now());",
-              "pm.collectionVariables.set(\"ts10\", ts.slice(-10));",
-              "pm.collectionVariables.set(\"ts8\", ts.slice(-8));",
-              "const d = new Date(); d.setDate(d.getDate() + 21);",
-              "pm.collectionVariables.set(\"futureDate\", d.toISOString().slice(0, 10));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "02 Create book",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/books",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"LNT Press\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Read books - not signed in (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"bookId\", j.bookId);",
-              "pm.test(\"has id\", () => pm.expect(j.bookId).to.be.a(\"number\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "03 Create book - invalid input (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/books",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"isbn\": \"12-AB\", \"title\": \"\", \"authorName\": \"X\", \"publicationYear\": 3000 }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Login - wrong password (401)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{librarianUsername}}"
+                },
+                {
+                  "key": "password",
+                  "value": "wrong-password"
+                }
+              ]
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
-              "const j = pm.response.json();",
-              "pm.test(\"field errors\", () => pm.expect(j.fieldErrors).to.include.keys(\"isbn\",\"title\",\"publicationYear\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "04 Create book - duplicate ISBN (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/books",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"Dup\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"message mentions 'Invalid'\", () => pm.expect(pm.response.json().message).to.include(\"Invalid\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
-              "const j = pm.response.json();",
-              "pm.test(\"message\", () => pm.expect(j.message).to.include(\"ISBN\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "05 Search books",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/books?q={{ts8}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"finds the book\", () => pm.expect(j.map(b => b.bookId)).to.include(pm.collectionVariables.get(\"bookId\") * 1));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "06 Update book",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/books/{{bookId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"LNT Press 2nd Ed\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Login as librarian",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{librarianUsername}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{librarianPassword}}"
+                }
+              ]
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"updated\", () => pm.expect(j.publisher).to.eql(\"LNT Press 2nd Ed\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "07 Get book - update persisted",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/books/{{bookId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"persisted\", () => pm.expect(j.publisher).to.eql(\"LNT Press 2nd Ed\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "08 Get book - not found",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/books/99999999"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
-              "const j = pm.response.json();",
-              "pm.test(\"json error\", () => pm.expect(j.message).to.include(\"not found\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "09 Create copy 1",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/book-copies",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"copy1\", j.copyId);",
-              "pm.test(\"AVAILABLE\", () => pm.expect(j.copyStatus).to.eql(\"AVAILABLE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "10 Create copy 2",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/book-copies",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-2\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Who am I - librarian",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role LIBRARIAN\", () => pm.expect(j.role).to.eql(\"LIBRARIAN\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"copy2\", j.copyId);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "11 Create copy - duplicate accession (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/book-copies",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Dashboard stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dashboard"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"has counts\", () => pm.expect(j).to.include.keys(\"availableCopies\",\"activeLoans\",\"overdueLoans\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
+          ]
         }
       ]
     },
     {
-      "name": "12 Register member 1",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/members",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"membershipNumber\": \"MT-{{ts8}}\", \"fullName\": \"Test Member One\", \"email\": \"one{{ts10}}@example.com\", \"phone\": \"9811111111\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+      "name": "1 Catalogue (books and copies)",
+      "item": [
+        {
+          "name": "Create book",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"LNT Press\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"memberId\", j.memberId);",
-              "pm.test(\"ACTIVE + joinDate\", () => { pm.expect(j.memberStatus).to.eql(\"ACTIVE\"); pm.expect(j.joinDate).to.be.a(\"string\"); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "13 Register member 2",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/members",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"membershipNumber\": \"MU-{{ts8}}\", \"fullName\": \"Test Member Two\", \"email\": \"two{{ts10}}@example.com\", \"phone\": \"9822222222\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"bookId\", j.bookId);",
+                  "pm.collectionVariables.set(\"bookVersion\", j.version);",
+                  "pm.test(\"has id\", () => pm.expect(j.bookId).to.be.a(\"number\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"member2Id\", j.memberId);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "14 Register member - invalid input (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/members",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"membershipNumber\": \"\", \"fullName\": \"A\", \"email\": \"not-an-email\", \"phone\": \"12\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Create book - invalid input (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"isbn\": \"12-AB\", \"title\": \"\", \"authorName\": \"X\", \"publicationYear\": 3000 }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
-              "const j = pm.response.json();",
-              "pm.test(\"field errors\", () => pm.expect(j.fieldErrors).to.include.keys(\"membershipNumber\",\"fullName\",\"email\",\"phone\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "15 Update member",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/members/{{memberId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"membershipNumber\": \"MT-{{ts8}}\", \"fullName\": \"Test Member One\", \"email\": \"one{{ts10}}@example.com\", \"phone\": \"9833333333\", \"memberStatus\": \"ACTIVE\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"field errors\", () => pm.expect(j.fieldErrors).to.include.keys(\"isbn\",\"title\",\"publicationYear\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"updated\", () => pm.expect(j.phone).to.eql(\"9833333333\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "16 Issue copy 1",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy1}}, \"memberId\": {{memberId}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Create book - duplicate ISBN (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"Dup\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"loanId\", j.loanId);",
-              "pm.test(\"loan ACTIVE, copy ISSUED\", () => { pm.expect(j.loanStatus).to.eql(\"ACTIVE\"); pm.expect(j.copy.copyStatus).to.eql(\"ISSUED\"); pm.expect(j.overdue).to.eql(false); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "17 Issue copy 1 again (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy1}}, \"memberId\": {{memberId}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'ISBN'\", () => pm.expect(pm.response.json().message).to.include(\"ISBN\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
-              "const j = pm.response.json();",
-              "pm.test(\"message\", () => pm.expect(j.message).to.include(\"not AVAILABLE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "18 Copy 1 shows ISSUED",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/book-copies/{{copy1}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"ISSUED\", () => pm.expect(j.copyStatus).to.eql(\"ISSUED\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "19 Edit ISSUED copy status (rejected)",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/book-copies/{{copy1}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"copyStatus\": \"AVAILABLE\",\n  \"conditionNotes\": \"New\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Search books",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books?q={{ts8}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"finds the book\", () => pm.expect(j.map(b => b.bookId)).to.include(pm.collectionVariables.get(\"bookId\") * 1));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "20 Delete book with copies (rejected)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/books/{{bookId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "21 Deactivate member with active loan (rejected)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/members/{{memberId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "22 Renew loan",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans/{{loanId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"dueDate\": \"{{futureDate}}\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Update book",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/{{bookId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"LNT Press 2nd Ed\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024,\n  \"version\": {{bookVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"due date moved\", () => pm.expect(j.dueDate).to.eql(pm.collectionVariables.get(\"futureDate\")));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "23 Delete loan (not allowed)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans/{{loanId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 405\", () => pm.response.to.have.status(405));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "24 Return copy 1 as damaged",
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans/{{loanId}}/return?damaged=true"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"RETURNED, copy MAINTENANCE\", () => { pm.expect(j.loanStatus).to.eql(\"RETURNED\"); pm.expect(j.returnDate).to.be.a(\"string\"); pm.expect(j.copy.copyStatus).to.eql(\"MAINTENANCE\"); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "25 Return again (rejected)",
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans/{{loanId}}/return"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "26 Delete copy with loan history (rejected)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/book-copies/{{copy1}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "27 Reserve while a copy is available (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/reservations",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"updated, version bumped\", () => { pm.expect(j.publisher).to.eql(\"LNT Press 2nd Ed\"); pm.expect(j.version).to.eql(pm.collectionVariables.get(\"bookVersion\") * 1 + 1); });"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
-              "const j = pm.response.json();",
-              "pm.test(\"message\", () => pm.expect(j.message).to.include(\"available\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "28 Issue copy 2 to member 1",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{memberId}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Update book - stale version (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/{{bookId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"978{{ts10}}\",\n  \"title\": \"Test Driven Library {{ts8}}\",\n  \"authorName\": \"QA Author\",\n  \"publisher\": \"Lost update\",\n  \"category\": \"Testing\",\n  \"publicationYear\": 2024,\n  \"version\": {{bookVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"loan2Id\", j.loanId);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "29 Reserve title (member 2)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/reservations",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'changed by someone else'\", () => pm.expect(pm.response.json().message).to.include(\"changed by someone else\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"reservationId\", j.reservationId);",
-              "pm.test(\"ACTIVE\", () => pm.expect(j.reservationStatus).to.eql(\"ACTIVE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "30 Duplicate reservation (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/reservations",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Get book - update persisted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{bookId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"persisted\", () => pm.expect(j.publisher).to.eql(\"LNT Press 2nd Ed\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "31 Reservation in member history",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/reservations?memberId={{member2Id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"listed\", () => pm.expect(j.map(r => r.reservationId)).to.include(pm.collectionVariables.get(\"reservationId\") * 1));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "32 Reservation in title history",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/reservations?bookId={{bookId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"listed\", () => pm.expect(j.map(r => r.reservationId)).to.include(pm.collectionVariables.get(\"reservationId\") * 1));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "33 Update reservation expiry",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/reservations/{{reservationId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"expiryDate\": \"{{futureDate}}\", \"reservationStatus\": \"ACTIVE\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Get book - not found (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/99999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"message mentions 'not found'\", () => pm.expect(pm.response.json().message).to.include(\"not found\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"updated\", () => pm.expect(j.expiryDate).to.eql(pm.collectionVariables.get(\"futureDate\")));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "34 Cancel reservation",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/reservations/{{reservationId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"CANCELLED\", () => pm.expect(j.reservationStatus).to.eql(\"CANCELLED\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "35 Cancel again (rejected)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/reservations/{{reservationId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "36 Reserve again (member 2)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/reservations",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Create copy 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"reservation2Id\", j.reservationId);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "37 Return copy 2",
-      "request": {
-        "method": "PUT",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans/{{loan2Id}}/return"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"copy AVAILABLE\", () => pm.expect(j.copy.copyStatus).to.eql(\"AVAILABLE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "38 Issue held copy to non-reserver (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{memberId}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"copy1\", j.copyId);",
+                  "pm.test(\"AVAILABLE\", () => pm.expect(j.copyStatus).to.eql(\"AVAILABLE\"));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
-              "const j = pm.response.json();",
-              "pm.test(\"held\", () => pm.expect(j.message).to.include(\"held\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "39 Issue held copy to reserver",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{member2Id}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Create copy 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-2\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "40 Reservation now FULFILLED",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/reservations/{{reservation2Id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"FULFILLED\", () => pm.expect(j.reservationStatus).to.eql(\"FULFILLED\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "41 Overdue loans",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans?overdue=true"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"all overdue\", () => j.forEach(l => pm.expect(l.overdue).to.eql(true)));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "42 Loans by member",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans?memberId={{memberId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"2 loans\", () => pm.expect(j.length).to.eql(2));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "43 Invalid filter value (rejected)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/loans?status=LATE"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "44 Deactivate member 1 (soft delete)",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/members/{{memberId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
-              "const j = pm.response.json();",
-              "pm.test(\"INACTIVE\", () => pm.expect(j.memberStatus).to.eql(\"INACTIVE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "45 Issue to INACTIVE member (rejected)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/loans",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{memberId}} }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"copy2\", j.copyId);"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
-              "const j = pm.response.json();",
-              "pm.test(\"message\", () => pm.expect(j.message).to.include(\"only ACTIVE\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "46 Create copy 3",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/book-copies",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-3\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "Create copy - duplicate accession (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"copy3\", j.copyId);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "47 Delete never-loaned copy",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/book-copies/{{copy3}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "48 Create book with no copies",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/api/books",
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"isbn\": \"979{{ts10}}\", \"title\": \"Throwaway {{ts8}}\", \"authorName\": \"QA Author\" }",
-          "options": {
-            "raw": {
-              "language": "json"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
             }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
-              "const j = pm.response.json();",
-              "pm.collectionVariables.set(\"book2Id\", j.bookId);"
-            ]
-          }
+          ]
         }
       ]
     },
     {
-      "name": "49 Delete book with no copies",
-      "request": {
-        "method": "DELETE",
-        "header": [],
-        "url": "{{baseUrl}}/api/books/{{book2Id}}"
-      },
-      "event": [
+      "name": "2 Members",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
-            ]
-          }
+          "name": "Register member 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MT-{{ts8}}\", \"fullName\": \"Test Member One\", \"email\": \"mt{{ts10}}@example.com\", \"phone\": \"9811111111\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"memberId\", j.memberId);",
+                  "pm.collectionVariables.set(\"memberVersion\", j.version);",
+                  "pm.test(\"ACTIVE + joinDate\", () => { pm.expect(j.memberStatus).to.eql(\"ACTIVE\"); pm.expect(j.joinDate).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register member 2 - no phone (optional)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MU-{{ts8}}\", \"fullName\": \"Test Member Two\", \"email\": \"mu{{ts10}}@example.com\", \"phone\": null }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"member2Id\", j.memberId);",
+                  "pm.test(\"phone null\", () => pm.expect(j.phone).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register member - invalid input (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"\", \"fullName\": \"A\", \"email\": \"not-an-email\", \"phone\": \"12\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"field errors\", () => pm.expect(j.fieldErrors).to.include.keys(\"membershipNumber\",\"fullName\",\"email\",\"phone\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update member",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members/{{memberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MT-{{ts8}}\", \"fullName\": \"Test Member One\", \"email\": \"mt{{ts10}}@example.com\", \"phone\": \"9833333333\", \"memberStatus\": \"ACTIVE\", \"version\": {{memberVersion}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"updated\", () => pm.expect(j.phone).to.eql(\"9833333333\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update member - stale version (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members/{{memberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MT-{{ts8}}\", \"fullName\": \"Lost Update\", \"email\": \"mt{{ts10}}@example.com\", \"phone\": \"9833333333\", \"memberStatus\": \"ACTIVE\", \"version\": {{memberVersion}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'changed by someone else'\", () => pm.expect(pm.response.json().message).to.include(\"changed by someone else\"));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "50 Deleted book is gone",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/books/{{book2Id}}"
-      },
-      "event": [
+      "name": "3 Circulation (issue, renew, return)",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
-            ]
-          }
+          "name": "Issue copy 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{copy1}}, \"memberId\": {{memberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"loanId\", j.loanId);",
+                  "pm.test(\"loan ACTIVE, copy ISSUED, audited\", () => { pm.expect(j.loanStatus).to.eql(\"ACTIVE\"); pm.expect(j.copy.copyStatus).to.eql(\"ISSUED\"); pm.expect(j.overdue).to.eql(false); pm.expect(j.issuedBy).to.eql(pm.variables.get(\"librarianUsername\")); });",
+                  "pm.test(\"sequential loan number\", () => pm.expect(j.loanNumber).to.eql(\"LN-\" + String(j.loanId).padStart(4, \"0\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue copy 1 again (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{copy1}}, \"memberId\": {{memberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'not AVAILABLE'\", () => pm.expect(pm.response.json().message).to.include(\"not AVAILABLE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Copy 1 shows ISSUED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/book-copies/{{copy1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"ISSUED\", () => pm.expect(j.copyStatus).to.eql(\"ISSUED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit ISSUED copy status (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies/{{copy1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"copyStatus\": \"AVAILABLE\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit copy - stale version (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies/{{copy1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-1\",\n  \"shelfLocation\": \"T-01\",\n  \"version\": 0,\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'changed by someone else'\", () => pm.expect(pm.response.json().message).to.include(\"changed by someone else\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete book with copies (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{bookId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate member with active loan (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/{{memberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renew loan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"dueDate\": \"{{renewDate}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"due date moved\", () => pm.expect(j.dueDate).to.eql(pm.collectionVariables.get(\"renewDate\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renew too far ahead (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"dueDate\": \"{{tooFarDate}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"message mentions 'at the latest'\", () => pm.expect(pm.response.json().message).to.include(\"at the latest\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete loan (405, loans are closed by returning)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Return copy 1 as damaged",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}/return?damaged=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"RETURNED, copy MAINTENANCE, audited\", () => { pm.expect(j.loanStatus).to.eql(\"RETURNED\"); pm.expect(j.returnDate).to.be.a(\"string\"); pm.expect(j.copy.copyStatus).to.eql(\"MAINTENANCE\"); pm.expect(j.returnedBy).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Return again (409)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{loanId}}/return"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete copy with loan history (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/book-copies/{{copy1}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "51 Dashboard after run",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/dashboard"
-      },
-      "event": [
+      "name": "4 Reservations (queue, pickup window, fairness)",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
+          "name": "Reserve while a copy is available (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'available'\", () => pm.expect(pm.response.json().message).to.include(\"available\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue copy 2 to member 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{memberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"loan2Id\", j.loanId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reserve title (member 2), 30-day queue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"reservationId\", j.reservationId);",
+                  "pm.collectionVariables.set(\"reservationVersion\", j.version);",
+                  "pm.test(\"ACTIVE, expires in 30 days\", () => { pm.expect(j.reservationStatus).to.eql(\"ACTIVE\"); pm.expect(j.expiryDate).to.eql(pm.collectionVariables.get(\"holdDate\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate reservation (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renew while others wait (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans/{{loan2Id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"dueDate\": \"{{renewDate}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'reserved by other members'\", () => pm.expect(pm.response.json().message).to.include(\"reserved by other members\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservation in member history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations?memberId={{member2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"listed\", () => pm.expect(j.map(r => r.reservationId)).to.include(pm.collectionVariables.get(\"reservationId\") * 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservation in title history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations?bookId={{bookId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"listed\", () => pm.expect(j.map(r => r.reservationId)).to.include(pm.collectionVariables.get(\"reservationId\") * 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update reservation expiry",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"expiryDate\": \"{{renewDate}}\", \"reservationStatus\": \"ACTIVE\", \"version\": {{reservationVersion}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"updated\", () => pm.expect(j.expiryDate).to.eql(pm.collectionVariables.get(\"renewDate\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update reservation - stale version (409)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"expiryDate\": \"{{renewDate}}\", \"reservationStatus\": \"ACTIVE\", \"version\": {{reservationVersion}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'changed by someone else'\", () => pm.expect(pm.response.json().message).to.include(\"changed by someone else\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"CANCELLED\", () => pm.expect(j.reservationStatus).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel again (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reserve again (member 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/reservations",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"bookId\": {{bookId}}, \"memberId\": {{member2Id}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"reservation2Id\", j.reservationId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Return copy 2 (copy offered to the hold)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{loan2Id}}/return"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"copy AVAILABLE\", () => pm.expect(j.copy.copyStatus).to.eql(\"AVAILABLE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hold now has a 7-day pickup window",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations/{{reservation2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"expiry pulled in to pickup date\", () => pm.expect(j.expiryDate).to.eql(pm.collectionVariables.get(\"pickupDate\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue held copy to non-reserver (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{memberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'held'\", () => pm.expect(pm.response.json().message).to.include(\"held\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue held copy to reserver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{copy2}}, \"memberId\": {{member2Id}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"loan3Id\", j.loanId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservation now FULFILLED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reservations/{{reservation2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"FULFILLED\", () => pm.expect(j.reservationStatus).to.eql(\"FULFILLED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 Borrowing rules and limits",
+      "item": [
+        {
+          "name": "Register limit tester",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"ML-{{ts8}}\", \"fullName\": \"Limit Tester\", \"email\": \"ml{{ts10}}@example.com\", \"phone\": \"9844444444\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitMemberId\", j.memberId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L1\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy1\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L2\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy2\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L3\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy3\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L4\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy4\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L5\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy5\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create limit copy 6",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L6\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"limitCopy6\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue limit copy 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy1}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue limit copy 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy2}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue limit copy 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy3}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue limit copy 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy4}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue limit copy 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy5}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sixth loan over the borrowing limit (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy6}}, \"memberId\": {{limitMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'borrowing limit'\", () => pm.expect(pm.response.json().message).to.include(\"borrowing limit\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find seed member with an overdue loan (M-1003)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/members?q=M-1003"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"overdueMemberId\", j[0].memberId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue to member with overdue loans (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy6}}, \"memberId\": {{overdueMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'overdue'\", () => pm.expect(pm.response.json().message).to.include(\"overdue\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Overdue loans",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans?overdue=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"all overdue\", () => j.forEach(l => pm.expect(l.overdue).to.eql(true)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Loans by member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans?memberId={{memberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"2 loans\", () => pm.expect(j.length).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid filter value (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans?status=LATE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate member 1 (soft delete)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/{{memberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"INACTIVE\", () => pm.expect(j.memberStatus).to.eql(\"INACTIVE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue to INACTIVE member (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy6}}, \"memberId\": {{memberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"message mentions 'only ACTIVE'\", () => pm.expect(pm.response.json().message).to.include(\"only ACTIVE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create copy 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-3\",\n  \"shelfLocation\": \"T-01\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"copy3\", j.copyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete never-loaned copy",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/book-copies/{{copy3}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create book with no copies",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"isbn\": \"979{{ts10}}\", \"title\": \"Throwaway {{ts8}}\", \"authorName\": \"QA Author\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"book2Id\", j.bookId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete book with no copies",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{book2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted book is gone (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{book2Id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Roles (assistant at the circulation desk)",
+      "item": [
+        {
+          "name": "Logout librarian",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signed out (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as assistant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{assistantUsername}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{assistantPassword}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who am I - assistant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"role ASSISTANT\", () => pm.expect(j.role).to.eql(\"ASSISTANT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant can read the catalogue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{bookId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant cannot add books (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"isbn\": \"9790000000001\", \"title\": \"X\", \"authorName\": \"Y\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant cannot delete books (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{bookId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant cannot edit copies (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/book-copies/{{limitCopy6}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}},\n  \"accessionNumber\": \"T{{ts10}}-L6\",\n  \"shelfLocation\": \"T-01\",\n  \"copyStatus\": \"LOST\",\n  \"conditionNotes\": \"New\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant registers a member",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MA-{{ts8}}\", \"fullName\": \"Desk Registered\", \"email\": \"ma{{ts10}}@example.com\", \"phone\": \"9855555555\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"deskMemberId\", j.memberId);",
+                  "pm.collectionVariables.set(\"deskMemberVersion\", j.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant cannot suspend a member (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/members/{{deskMemberId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"membershipNumber\": \"MA-{{ts8}}\", \"fullName\": \"Desk Registered\", \"email\": \"ma{{ts10}}@example.com\", \"phone\": \"9855555555\", \"memberStatus\": \"SUSPENDED\", \"version\": {{deskMemberVersion}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"message mentions 'librarian'\", () => pm.expect(pm.response.json().message).to.include(\"librarian\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant cannot deactivate a member (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/{{deskMemberId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant issues a copy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/loans",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"copyId\": {{limitCopy6}}, \"memberId\": {{deskMemberId}} }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"deskLoanId\", j.loanId);",
+                  "pm.test(\"issued by assistant\", () => pm.expect(j.issuedBy).to.eql(pm.variables.get(\"assistantUsername\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assistant returns it",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/loans/{{deskLoanId}}/return"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout assistant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
