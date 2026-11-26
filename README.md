@@ -376,16 +376,19 @@ npx newman run postman/library.postman_collection.json --env-var "librarianUsern
 
 ## 10. Screenshots
 
-Saved in `docs/screenshots/`:
+Saved in [`docs/screenshots/`](docs/screenshots), taken from the running app on the clean sample data:
 
-1. `1-project-setup.png`: Angular and Spring Boot project structure and config files
-2. `2-dashboard.png`: dashboard and navigation
-3. `3-create.png`: create form and the newly saved record
-4. `4-read-list.png`: searchable list and detail page
-5. `5-update.png`: editing a record and the persisted value
-6. `6-delete-status.png`: permitted delete or status change, and the resulting list
-7. `7-postman.png`: Postman GET, POST, PUT and DELETE requests with responses
-8. `8-database.png`: MySQL tables, sample rows and foreign keys
+| # | Files | Shows |
+|---|---|---|
+| 1 | `1-project-setup.png` | Project structure and configuration files (rendered from the repository) |
+| 2 | `2-dashboard.png` | Dashboard and navigation, signed in as the librarian |
+| 3 | `3a-create-form.png`, `3b-created-record.png` | A valid create form and the saved record |
+| 4 | `4a-search-list.png`, `4b-detail-page.png` | Searchable list and a detail page |
+| 5 | `5a-edit-form.png`, `5b-updated-record.png` | Editing a record and the persisted values |
+| 6 | `6a-deactivate-confirm.png`, `6b-after-deactivate.png` | Confirmation dialog and the list after a status change |
+| 7 | `7a-api-get-post.png`, `7b-api-put-delete.png` | GET, POST, PUT, DELETE and a rejected rule, from the Postman collection run with Newman |
+| 8 | `8a-database-tables.png`, `8b-database-relations.png` | MySQL tables, Flyway history, sample rows, foreign keys and a join across them |
+| + | `0-login.png`, `9-circulation.png` | Staff sign-in and the issue/return page |
 
 ---
 

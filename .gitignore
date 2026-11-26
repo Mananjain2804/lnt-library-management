@@ -7,6 +7,7 @@ dist/
 .vscode/
 *.iml
 
-# brief screenshots are marked "LNT Construction Internal Use": keep them out of the repo
+# brief screenshots and the filled submission document are marked "LNT Construction Internal Use": keep them out of the repo
 brief/
+submission/
 .claude/
