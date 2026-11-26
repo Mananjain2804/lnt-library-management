@@ -9,11 +9,14 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"   # localhost only: the database is not reachable from the network
     volumes:
-      - mysql-data:/var/lib/mysql
-      # runs 01-schema.sql then 02-data.sql once, on first start with an empty volume
-      - ./db:/docker-entrypoint-initdb.d:ro
+      - mysql-data:/var/lib/mysql   # schema and seed data are created by Flyway when the backend starts
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   mysql-data:

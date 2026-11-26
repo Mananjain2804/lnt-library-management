@@ -1,5 +1,5 @@
--- Sample data. Dates are relative to the day the script runs, so one loan is always overdue.
-USE library;
+-- V2: sample data (demo only; production deployments set spring.flyway.locations=classpath:db/migration to skip it).
+-- Dates are relative to the day the script runs, so one loan is always overdue.
 
 INSERT INTO book (isbn, title, author_name, publisher, category, publication_year) VALUES
   ('9780132350884', 'Clean Code',                  'Robert C. Martin',              'Prentice Hall',   'Software',    2008),

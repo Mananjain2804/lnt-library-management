@@ -1,6 +1,4 @@
--- Library Catalog, Membership and Lending System: MySQL 8 / InnoDB schema
-CREATE DATABASE IF NOT EXISTS library;
-USE library;
+-- V1: Library Catalog, Membership and Lending System, MySQL 8 / InnoDB schema (Flyway migration)
 
 CREATE TABLE book (
   book_id          BIGINT       AUTO_INCREMENT PRIMARY KEY,
