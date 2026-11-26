@@ -25,11 +25,21 @@ public class BookService {
         return books.findById(id).orElseThrow(() -> Fail.notFound("Book", id));
     }
 
+    /**
+     * Row lock on the title (SELECT ... FOR UPDATE) for the rest of the caller's transaction.
+     * Every operation that changes a title's availability or hold queue takes this first.
+     */
+    public Book lock(Long id) {
+        return books.lockById(id).orElseThrow(() -> Fail.notFound("Book", id));
+    }
+
     public Book create(Book book) {
         book.setBookId(null); // never let a POST overwrite an existing row
+        book.setVersion(0);
         return books.save(book); // duplicate ISBN -> 409 via uq_book_isbn
     }
 
+    /** The body's version must match the stored one, otherwise 409 (someone else saved first). */
     public Book update(Long id, Book book) {
         get(id);
         book.setBookId(id);

@@ -33,6 +33,10 @@ public class Member {
     @Enumerated(EnumType.STRING)
     private Status memberStatus = Status.ACTIVE;
 
+    /** Optimistic lock: a PUT carrying an older version is rejected with 409. */
+    @Version
+    private long version;
+
     public Long getMemberId() { return memberId; }
     public void setMemberId(Long memberId) { this.memberId = memberId; }
     public String getMembershipNumber() { return membershipNumber; }
@@ -47,4 +51,6 @@ public class Member {
     public void setJoinDate(LocalDate joinDate) { this.joinDate = joinDate; }
     public Status getMemberStatus() { return memberStatus; }
     public void setMemberStatus(Status memberStatus) { this.memberStatus = memberStatus; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
 }

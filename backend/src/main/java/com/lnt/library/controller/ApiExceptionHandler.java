@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -60,6 +62,18 @@ public class ApiExceptionHandler {
                 .findFirst()
                 .orElse("Conflicts with existing data: " + raw);
         return body(HttpStatus.CONFLICT, message, null);
+    }
+
+    /** Optimistic lock: the request was based on an older version of the row. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> stale(OptimisticLockingFailureException e) {
+        return body(HttpStatus.CONFLICT, "This record was changed by someone else. Reload it and try again.", null);
+    }
+
+    /** Row lock wait timeout or deadlock victim: safe to retry. */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ApiError> busy(PessimisticLockingFailureException e) {
+        return body(HttpStatus.CONFLICT, "Another desk is updating this record right now. Please try again.", null);
     }
 
     private static ResponseEntity<ApiError> body(HttpStatus status, String message, Map<String, String> fields) {

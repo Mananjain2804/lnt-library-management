@@ -31,6 +31,10 @@ public class Book {
     @Max(value = 2100, message = "Publication year looks too late")
     private Integer publicationYear;
 
+    /** Optimistic lock: a PUT carrying an older version is rejected with 409. */
+    @Version
+    private long version;
+
     public Long getBookId() { return bookId; }
     public void setBookId(Long bookId) { this.bookId = bookId; }
     public String getIsbn() { return isbn; }
@@ -45,4 +49,6 @@ public class Book {
     public void setCategory(String category) { this.category = category; }
     public Integer getPublicationYear() { return publicationYear; }
     public void setPublicationYear(Integer publicationYear) { this.publicationYear = publicationYear; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
 }

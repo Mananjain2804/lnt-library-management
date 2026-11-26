@@ -24,6 +24,10 @@ public class BookCopy {
 
     private String conditionNotes;
 
+    /** Optimistic lock: a PUT carrying an older version is rejected with 409. */
+    @Version
+    private long version;
+
     public Long getCopyId() { return copyId; }
     public void setCopyId(Long copyId) { this.copyId = copyId; }
     public Book getBook() { return book; }
@@ -36,4 +40,6 @@ public class BookCopy {
     public void setCopyStatus(Status copyStatus) { this.copyStatus = copyStatus; }
     public String getConditionNotes() { return conditionNotes; }
     public void setConditionNotes(String conditionNotes) { this.conditionNotes = conditionNotes; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
 }

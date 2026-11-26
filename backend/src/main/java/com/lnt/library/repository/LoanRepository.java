@@ -3,6 +3,7 @@ package com.lnt.library.repository;
 import com.lnt.library.model.Loan;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -17,9 +18,17 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
             order by l.issueDate desc, l.loanId desc""")
     List<Loan> filter(Long memberId, Long copyId, Loan.Status status);
 
+    /** Just the title id, without loading the loan, so the title lock can be taken before the loan is read. */
+    @Query("select l.copy.book.bookId from Loan l where l.loanId = :loanId")
+    Optional<Long> findBookId(Long loanId);
+
     long countByLoanStatus(Loan.Status status);
 
     long countByLoanStatusAndDueDateBefore(Loan.Status status, LocalDate date);
+
+    long countByMemberMemberIdAndLoanStatus(Long memberId, Loan.Status status);
+
+    boolean existsByMemberMemberIdAndLoanStatusAndDueDateBefore(Long memberId, Loan.Status status, LocalDate date);
 
     boolean existsByCopyCopyId(Long copyId);
 

@@ -27,6 +27,10 @@ public class Reservation {
     @Enumerated(EnumType.STRING)
     private Status reservationStatus = Status.ACTIVE;
 
+    /** Optimistic lock: a PUT carrying an older version is rejected with 409. */
+    @Version
+    private long version;
+
     public Long getReservationId() { return reservationId; }
     public void setReservationId(Long reservationId) { this.reservationId = reservationId; }
     public Book getBook() { return book; }
@@ -39,4 +43,6 @@ public class Reservation {
     public void setExpiryDate(LocalDate expiryDate) { this.expiryDate = expiryDate; }
     public Status getReservationStatus() { return reservationStatus; }
     public void setReservationStatus(Status reservationStatus) { this.reservationStatus = reservationStatus; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
 }

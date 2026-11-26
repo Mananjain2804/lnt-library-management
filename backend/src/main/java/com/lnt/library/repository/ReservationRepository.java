@@ -1,6 +1,7 @@
 package com.lnt.library.repository;
 
 import com.lnt.library.model.Reservation;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +17,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
               and (:status is null or r.reservationStatus = :status)
             order by r.reservationDate desc, r.reservationId desc""")
     List<Reservation> filter(Long memberId, Long bookId, Reservation.Status status);
+
+    /** The hold queue for a title, first come first served. */
+    List<Reservation> findByBookBookIdAndReservationStatusOrderByReservationDateAscReservationIdAsc(Long bookId, Reservation.Status status);
+
+    List<Reservation> findByMemberMemberIdAndReservationStatus(Long memberId, Reservation.Status status);
+
+    List<Reservation> findByReservationStatusAndExpiryDateBefore(Reservation.Status status, LocalDate date);
 
     boolean existsByBookBookIdAndMemberMemberIdAndReservationStatus(Long bookId, Long memberId, Reservation.Status status);
 

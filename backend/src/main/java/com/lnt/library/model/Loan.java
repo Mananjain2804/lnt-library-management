@@ -30,10 +30,18 @@ public class Loan {
     @Enumerated(EnumType.STRING)
     private Status loanStatus = Status.ACTIVE;
 
+    /** Staff usernames, for accountability. Null on loans recorded before V3. */
+    private String issuedBy;
+    private String returnedBy;
+
     /** Serialized as "overdue" in JSON. */
     public boolean isOverdue() {
         return loanStatus == Status.ACTIVE && dueDate.isBefore(LocalDate.now());
     }
+
+    /** Optimistic lock: a PUT carrying an older version is rejected with 409. */
+    @Version
+    private long version;
 
     public Long getLoanId() { return loanId; }
     public void setLoanId(Long loanId) { this.loanId = loanId; }
@@ -51,4 +59,10 @@ public class Loan {
     public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
     public Status getLoanStatus() { return loanStatus; }
     public void setLoanStatus(Status loanStatus) { this.loanStatus = loanStatus; }
+    public String getIssuedBy() { return issuedBy; }
+    public void setIssuedBy(String issuedBy) { this.issuedBy = issuedBy; }
+    public String getReturnedBy() { return returnedBy; }
+    public void setReturnedBy(String returnedBy) { this.returnedBy = returnedBy; }
+    public long getVersion() { return version; }
+    public void setVersion(long version) { this.version = version; }
 }
