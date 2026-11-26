@@ -2,7 +2,7 @@
 
 Source: the 7 brief screenshots in `brief/` (project #13, Domain: Library / Knowledge Services).
 
-**Status (2026-11-26):** Phases 0–4 done. MySQL, backend and Postman collection are built, and the collection passes (51 requests, 81 assertions). Frontend (5–7) is being built with Copilot from `FRONTEND_PROMPT.md`.
+**Status (2026-11-26):** Phases 0–7 done: backend, frontend (built with Copilot, then fixed), Postman suite (91 requests, 138 assertions, all passing). The app was then hardened beyond this plan: staff login and roles, Flyway migrations, row locking and optimistic locking, and new circulation rules (see README §5–7). Left: screenshots (phase 8) and submission documents (phase 9). This file is the original plan; parts of sections 2–5 below describe the pre-hardening design.
 Stack is fixed by the brief: **Angular + Spring Boot REST + MySQL (InnoDB)**. No React, no JSON Server.
 
 ---

@@ -9,3 +9,4 @@ dist/
 
 # brief screenshots are marked "LNT Construction Internal Use": keep them out of the repo
 brief/
+.claude/

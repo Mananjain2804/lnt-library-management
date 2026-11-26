@@ -1,5 +1,7 @@
 # Copilot prompt: Angular frontend
 
+> **Historical.** This is the brief that produced the first version of `frontend/`. The app has since gained staff login, roles, optimistic locking (`version`) and new circulation rules, so the API contract below is out of date. For current behaviour see `README.md` and `.github/copilot-instructions.md`.
+
 ## How to use
 
 1. Start the backend first, so Copilot can test against it:
