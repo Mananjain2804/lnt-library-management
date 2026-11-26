@@ -1,0 +1,20 @@
+/* You can add global styles to this file, and also import other style files */
+* { box-sizing: border-box; }
+:root {
+  --navy: #18324a;
+  --ink: #1f2937;
+  --muted: #687789;
+  --canvas: #f4f7f9;
+  --teal: #167d86;
+  --border: #dde6ea;
+}
+body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Inter, "Segoe UI", sans-serif; }
+.app-main { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
+.page-header { margin-bottom: 20px; }
+.card-soft { border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 16px rgba(31,41,55,.04); }
+.table { margin-bottom: 0; vertical-align: middle; }
+.table th { background: #edf3f5; color: #526270; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.table-responsive { border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.btn-primary { --bs-btn-bg: var(--teal); --bs-btn-border-color: var(--teal); --bs-btn-hover-bg: #116c74; --bs-btn-hover-border-color: #116c74; }
+.form-control:focus, .form-select:focus { border-color: #71afb5; box-shadow: 0 0 0 .2rem rgba(22,125,134,.12); }
+.overdue-row { background: #fff5f5; }
