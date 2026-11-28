@@ -4,6 +4,8 @@
 
 A library operations system where staff catalogue books, track every physical copy, register members, issue and return copies, manage reservations, and see overdue loans at a glance. The Angular UI calls a Spring Boot REST API, and all data persists in MySQL. Staff sign in, and what they can do depends on their role.
 
+**Live demo:** https://lnt-library-management.vercel.app (frontend on Vercel; API and MySQL on Railway; see [Deployment](#deployment)). Staff logins are shared privately by the project team.
+
 ---
 
 ## 1. Problem, objective and scope
@@ -399,8 +401,41 @@ Saved in [`docs/screenshots/`](docs/screenshots), taken from the running app on 
 | Two fixed staff accounts from `.env` | A staff table with per-person accounts, or SSO/LDAP |
 | No login lockout or rate limiting | Add a lockout after N failed logins (or put the app behind a gateway that rate-limits) |
 | Lists are not paginated | Spring Data `Pageable` on the list endpoints once the catalogue reaches thousands of titles |
-| HTTP only in development | Serve over HTTPS and set `server.servlet.session.cookie.secure=true` |
 | A copy lost while on loan can't be recorded directly | Add a "lost" outcome to the return workflow |
+| Deploys are manual (no auto-deploy on push) | Connect the GitHub repo in the Railway and Vercel dashboards |
+
+---
+
+## Deployment
+
+Live at **https://lnt-library-management.vercel.app**.
+
+```
+Browser ──HTTPS──► Vercel (Angular static site)
+                      │  /api/*  rewritten (server-side) to ▼
+                      └──HTTPS──► Railway: backend service (Docker, Spring Boot)
+                                        │ private network
+                                        └──► Railway: MySQL (not exposed to the internet)
+```
+
+Because Vercel forwards `/api` itself, the browser only ever talks to one origin. The session and CSRF cookies work as they do locally, with no CORS configuration. In production they are `Secure`.
+
+| Piece | Where | How it is configured |
+|---|---|---|
+| Frontend | Vercel project `lnt-library-management` | `frontend/vercel.json`: Angular build, `/api/*` rewrite to the Railway backend, `index.html` fallback for links to a page |
+| API | Railway service `backend` | `backend/Dockerfile`; variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (references to the MySQL service), `PORT=8080`, `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`, `LIBRARY_TIME_ZONE`, and the four staff-login variables |
+| Database | Railway service `MySQL` | Private network only; Flyway creates the schema and sample data on first start |
+
+The production staff logins live only in Railway's variables and in a local, gitignored `.env.railway`. Share them privately, never in the repo or a group chat.
+
+**Redeploy after changes** (Railway and Vercel CLIs, signed in):
+
+```powershell
+npx @railway/cli up backend --path-as-root --service backend --detach   # API
+```
+```powershell
+cd frontend; vercel deploy --prod                                       # site
+```
 
 ---
 
