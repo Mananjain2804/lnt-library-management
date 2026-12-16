@@ -16,12 +16,24 @@ const COPY_STATUS = [
   { key: 'MAINTENANCE', name: 'In maintenance', color: '#00b894', ink: '#fff' },
   { key: 'LOST', name: 'Lost', color: '#f2a600', ink: '#0b0b0b' }
 ];
+// Same validated categorical order as the copy-status bar.
+const MEMBER_STATUS = [
+  { key: 'ACTIVE', name: 'Active', color: '#257de0', ink: '#fff' },
+  { key: 'SUSPENDED', name: 'Suspended', color: '#f47230', ink: '#fff' },
+  { key: 'INACTIVE', name: 'Inactive', color: '#00b894', ink: '#fff' }
+];
 const MAX_CATEGORIES = 6;
+// Pie geometry in SVG units: centre and radius.
+const C = 70, RAD = 66;
+const onPie = (turn: number, r = RAD) => {
+  const a = turn * 2 * Math.PI - Math.PI / 2;
+  return { x: C + r * Math.cos(a), y: C + r * Math.sin(a) };
+};
 
 const shortDate = (iso: string) => new Date(iso + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const pct = (share: number) => Math.round(share * 100) + '%';
 
-interface Tip { chart: 'copies' | 'categories'; left: string; top: string; title: string; value: string; note: string; color: string; }
+interface Tip { chart: 'copies' | 'categories' | 'members'; left: string; top: string; title: string; value: string; note: string; color: string; }
 
 @Component({
   selector: 'app-dashboard-charts',
@@ -71,8 +83,41 @@ interface Tip { chart: 'copies' | 'categories'; left: string; top: string; title
         </div></section>
       </div>
 
-      <div class="col-lg-5 d-flex flex-column gap-3">
-        <section class="card card-soft"><div class="card-body">
+      <div class="col-lg-5">
+        <section class="card card-soft h-100"><div class="card-body d-flex flex-column">
+          <h3 class="h6 mb-0">Members by status</h3>
+          <p class="small text-secondary mb-3">Share of all {{ members().total }} registered members in each membership status</p>
+          @if (members().total) {
+            <div class="pie-layout">
+              <div class="pie-wrap">
+                <svg viewBox="0 0 140 140" role="group" [attr.aria-label]="membersLabel()">
+                  @for (s of members().slices; track s.key) {
+                    @if (s.count) {
+                      <path class="slice" tabindex="0" [attr.d]="s.path" [attr.fill]="s.color" stroke="#fff" stroke-width="2" stroke-linejoin="round"
+                            [attr.aria-label]="s.name + ': ' + s.count + ' members, ' + pct(s.share)"
+                            (pointerenter)="showMember(s)" (focus)="showMember(s)" (pointerleave)="tip.set(null)" (blur)="tip.set(null)" />
+                    }
+                  }
+                  @for (s of members().slices; track s.key) {
+                    <!-- Share printed only on slices big enough to hold it; the legend lists every share. -->
+                    @if (s.share >= 0.1) { <text class="slice-label" [attr.x]="s.label.x" [attr.y]="s.label.y" [attr.fill]="s.ink">{{ pct(s.share) }}</text> }
+                  }
+                </svg>
+                @if (tip()?.chart === 'members') { <ng-container [ngTemplateOutlet]="tipBox" /> }
+              </div>
+              <ul class="pie-legend">
+                @for (s of members().slices; track s.key) {
+                  <li><i class="swatch" [style.background]="s.color"></i>@if (s.key === 'SUSPENDED') { <span class="me-1" aria-hidden="true">⚠</span> }{{ s.name }}
+                    <span class="ms-auto num">{{ s.count }}</span><span class="num pct text-secondary">{{ pct(s.share) }}</span></li>
+                }
+              </ul>
+            </div>
+          } @else { <div class="text-secondary small">No members registered yet.</div> }
+        </div></section>
+      </div>
+
+      <div class="col-lg-7">
+        <section class="card card-soft h-100"><div class="card-body">
           <h3 class="h6 mb-0">Copy status</h3>
           <p class="small text-secondary mb-3">Where all {{ copies().total }} copies are right now</p>
           @if (copies().total) {
@@ -94,8 +139,10 @@ interface Tip { chart: 'copies' | 'categories'; left: string; top: string; title
             </div>
           } @else { <div class="text-secondary small">No copies registered yet.</div> }
         </div></section>
+      </div>
 
-        <section class="card card-soft flex-grow-1"><div class="card-body">
+      <div class="col-lg-5">
+        <section class="card card-soft h-100"><div class="card-body">
           <h3 class="h6 mb-0">Loans by category</h3>
           <p class="small text-secondary mb-3">All loans ever issued, most borrowed category first</p>
           <div class="ranked">
@@ -145,6 +192,16 @@ interface Tip { chart: 'copies' | 'categories'; left: string; top: string; title
     .rank-track { display: flex; align-items: center; height: 100%; border-left: 1px solid #c2c2c2; }
     .bar { height: 16px; background: #257de0; border-radius: 0 4px 4px 0; }
     .rank-value { margin-left: 6px; font-variant-numeric: tabular-nums; }
+    .pie-layout { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+    .pie-wrap { position: relative; width: 150px; flex: none; }
+    .pie-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .slice { cursor: default; }
+    .slice:hover, .slice:focus-visible { filter: brightness(1.12); }
+    .slice-label { font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .pie-legend { list-style: none; margin: 0; padding: 0; flex: 1 1 200px; font-size: 13px; }
+    .pie-legend li { display: flex; align-items: center; height: 30px; border-bottom: 1px solid #f0f0f0; }
+    .num { font-variant-numeric: tabular-nums; }
+    .pct { width: 3.25rem; text-align: right; }
   `]
 })
 export class DashboardChartsComponent {
@@ -235,6 +292,27 @@ export class DashboardChartsComponent {
     return { total, rows: shown.map(r => ({ ...r, width: r.count / max })) };
   });
 
+  members = computed(() => {
+    const rows = this.data().memberStatus;
+    const total = rows.reduce((sum, r) => sum + r.count, 0);
+    let start = 0;
+    const slices = MEMBER_STATUS.map(m => {
+      const count = rows.find(r => r.label === m.key)?.count ?? 0, share = total ? count / total : 0;
+      const a = onPie(start), b = onPie(start + share);
+      // A whole circle can't be drawn as one arc, so a 100% slice is two half arcs.
+      const path = share >= 1
+        ? `M${C},${C - RAD}A${RAD},${RAD} 0 1 1 ${C},${C + RAD}A${RAD},${RAD} 0 1 1 ${C},${C - RAD}Z`
+        : `M${C},${C}L${a.x.toFixed(2)},${a.y.toFixed(2)}A${RAD},${RAD} 0 ${share > 0.5 ? 1 : 0} 1 ${b.x.toFixed(2)},${b.y.toFixed(2)}Z`;
+      const slice = { ...m, count, share, path, label: share >= 1 ? { x: C, y: C } : onPie(start + share / 2, RAD * 0.62) };
+      start += share;
+      return slice;
+    });
+    return { total, slices };
+  });
+
+  membersLabel = computed(() =>
+    'Pie chart of members by status: ' + this.members().slices.map(s => `${s.name} ${s.count} (${pct(s.share)})`).join(', '));
+
   pointAt(event: PointerEvent) {
     const t = this.trend();
     if (!t || t.n < 2) return;
@@ -257,6 +335,13 @@ export class DashboardChartsComponent {
     this.tip.set({
       chart: 'copies', left: (p.start + p.share / 2) * 100 + '%', top: '0px', title: p.name,
       value: `${p.count} ${p.count === 1 ? 'copy' : 'copies'}`, note: `${pct(p.share)} of ${this.copies().total}`, color: p.color
+    });
+  }
+
+  showMember(s: { name: string; count: number; share: number; label: { x: number; y: number }; color: string }) {
+    this.tip.set({
+      chart: 'members', left: s.label.x / 140 * 100 + '%', top: s.label.y / 140 * 100 + '%', title: s.name,
+      value: `${s.count} ${s.count === 1 ? 'member' : 'members'}`, note: `${pct(s.share)} of ${this.members().total}`, color: s.color
     });
   }
 

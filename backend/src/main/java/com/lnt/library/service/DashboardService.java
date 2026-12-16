@@ -60,7 +60,10 @@ public class DashboardService {
         List<Slice> byCategory = books.loansByCategory().stream()
                 .map(r -> new Slice(r[0] == null ? "Uncategorised" : (String) r[0], (Long) r[1])).toList();
 
-        return new DashboardCharts(trend, copyStatus, byCategory);
+        List<Slice> memberStatus = Arrays.stream(Member.Status.values())
+                .map(s -> new Slice(s.name(), members.countByMemberStatus(s))).toList();
+
+        return new DashboardCharts(trend, copyStatus, byCategory, memberStatus);
     }
 
     /** Out at the end of the day: issued on or before it and not yet returned by then. */

@@ -11,7 +11,7 @@ export interface Loan { loanId: number; loanNumber: string; copy: BookCopy; memb
 export interface Reservation { reservationId: number; book: Book; member: Member; reservationDate: string; expiryDate: string; reservationStatus: ReservationStatus; version: number; }
 export interface DashboardStats { totalBooks: number; totalCopies: number; availableCopies: number; activeLoans: number; overdueLoans: number; activeMembers: number; activeReservations: number; }
 export interface ChartSlice { label: string; count: number; }
-export interface DashboardCharts { loanTrend: { date: string; onLoan: number; overdue: number }[]; copyStatus: ChartSlice[]; loansByCategory: ChartSlice[]; }
+export interface DashboardCharts { loanTrend: { date: string; onLoan: number; overdue: number }[]; copyStatus: ChartSlice[]; loansByCategory: ChartSlice[]; memberStatus: ChartSlice[]; }
 export interface StaffUser { username: string; role: StaffRole; }
 export interface ApiError { timestamp: string; status: number; error: string; message: string; fieldErrors?: Record<string, string> | null; }
 export interface NormalizedApiError { message: string; fieldErrors: Record<string, string>; }
