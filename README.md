@@ -70,7 +70,7 @@ The Angular frontend provides the following routes. Everything except `/login` r
 | Route | Page | Who |
 |---|---|---|
 | `/login` | Staff sign-in | everyone |
-| `/` | Dashboard with live statistics, three charts (loans over 30 days, copy status, loans by category) and overdue loans | both roles |
+| `/` | Dashboard with live statistics, four charts (loans over 30 days, members by status, copy status, loans by category) and overdue loans | both roles |
 | `/books`, `/books/:id` | Searchable catalogue and book detail (copies, reservation history, reserve) | both roles |
 | `/books/new`, `/books/:id/edit` | Create/edit form | librarian |
 | `/copies` | Filterable copy inventory | both roles (edit/delete: librarian) |
@@ -303,7 +303,7 @@ Base URL `http://localhost:8080/api`. JSON in and out, dates as `yyyy-MM-dd`. Ev
 | Book copies | `GET /book-copies?bookId=&status=` · `GET /book-copies/{id}` · `POST /book-copies` · `PUT /book-copies/{id}` · `DELETE /book-copies/{id}` |
 | Loans | `GET /loans?memberId=&copyId=&status=&overdue=true` · `GET /loans/{id}` · `POST /loans` (issue) · `PUT /loans/{id}` (renew) · `PUT /loans/{id}/return?damaged=` |
 | Reservations | `GET /reservations?memberId=&bookId=&status=` · `GET /reservations/{id}` · `POST /reservations` · `PUT /reservations/{id}` · `DELETE /reservations/{id}` → CANCELLED |
-| Dashboard | `GET /dashboard` gives `{ totalBooks, totalCopies, availableCopies, activeLoans, overdueLoans, activeMembers, activeReservations }` · `GET /dashboard/charts` gives `{ loanTrend: [{ date, onLoan, overdue }] (last 30 days), copyStatus: [{ label, count }], loansByCategory: [{ label, count }] }` |
+| Dashboard | `GET /dashboard` gives `{ totalBooks, totalCopies, availableCopies, activeLoans, overdueLoans, activeMembers, activeReservations }` · `GET /dashboard/charts` gives `{ loanTrend: [{ date, onLoan, overdue }] (last 30 days), copyStatus: [{ label, count }], loansByCategory: [{ label, count }], memberStatus: [{ label, count }] }` |
 
 **Request bodies.** On `PUT`, send back the `version` you received; a stale one gets 409.
 
@@ -383,7 +383,7 @@ Saved in [`docs/screenshots/`](docs/screenshots), taken from the running app on 
 | # | Files | Shows |
 |---|---|---|
 | 1 | `1-project-setup.png` | Project structure and configuration files (rendered from the repository) |
-| 2 | `2-dashboard.png`, `2b-dashboard-charts.png` | Dashboard and navigation, signed in as the librarian; the three dashboard charts |
+| 2 | `2-dashboard.png`, `2b-dashboard-charts.png` | Dashboard and navigation, signed in as the librarian; the four dashboard charts |
 | 3 | `3a-create-form.png`, `3b-created-record.png` | A valid create form and the saved record |
 | 4 | `4a-search-list.png`, `4b-detail-page.png` | Searchable list and a detail page |
 | 5 | `5a-edit-form.png`, `5b-updated-record.png` | Editing a record and the persisted values |
