@@ -3,7 +3,7 @@
 This repo is a graded project submission. It is an Angular 22 frontend that calls a Spring Boot 4.2 REST API, with MySQL persistence. Staff (librarians and assistants) sign in and manage books, physical copies, members, loans (issue/renew/return) and reservations.
 
 ## State of the repo
-- **Done and tested:** `backend/` (controller → service → repository, Spring Security, Flyway migrations in `backend/src/main/resources/db/`), `frontend/` (all pages, login, role-aware UI), `postman/` (91 requests, all passing).
+- **Done and tested:** `backend/` (controller → service → repository, Spring Security, Flyway migrations in `backend/src/main/resources/db/`), `frontend/` (all pages, login, role-aware UI), `postman/` (92 requests, all passing).
 - `README.md` is the source of truth: ER diagram, business rules, security and role matrix, concurrency design, API summary.
 
 ## Rules

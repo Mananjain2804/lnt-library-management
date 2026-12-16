@@ -55,7 +55,7 @@ LNT/
 │               ├── migration/              Flyway: V1 schema, V3 production hardening
 │               └── seed/                   Flyway: V2 sample data (demo only)
 ├── frontend/                               Angular app (components, Router, Reactive Forms, HttpClient)
-├── postman/library.postman_collection.json 91 requests, 138 assertions
+├── postman/library.postman_collection.json 92 requests, 144 assertions
 ├── docs/                                   ER diagram PNG, screenshots
 ├── docker-compose.yml                      MySQL 8.4 (localhost only)
 └── .env.example                            copy to .env (gitignored): DB password and staff logins
@@ -70,7 +70,7 @@ The Angular frontend provides the following routes. Everything except `/login` r
 | Route | Page | Who |
 |---|---|---|
 | `/login` | Staff sign-in | everyone |
-| `/` | Dashboard with live statistics and overdue loans | both roles |
+| `/` | Dashboard with live statistics, three charts (loans over 30 days, copy status, loans by category) and overdue loans | both roles |
 | `/books`, `/books/:id` | Searchable catalogue and book detail (copies, reservation history, reserve) | both roles |
 | `/books/new`, `/books/:id/edit` | Create/edit form | librarian |
 | `/copies` | Filterable copy inventory | both roles (edit/delete: librarian) |
@@ -303,7 +303,7 @@ Base URL `http://localhost:8080/api`. JSON in and out, dates as `yyyy-MM-dd`. Ev
 | Book copies | `GET /book-copies?bookId=&status=` · `GET /book-copies/{id}` · `POST /book-copies` · `PUT /book-copies/{id}` · `DELETE /book-copies/{id}` |
 | Loans | `GET /loans?memberId=&copyId=&status=&overdue=true` · `GET /loans/{id}` · `POST /loans` (issue) · `PUT /loans/{id}` (renew) · `PUT /loans/{id}/return?damaged=` |
 | Reservations | `GET /reservations?memberId=&bookId=&status=` · `GET /reservations/{id}` · `POST /reservations` · `PUT /reservations/{id}` · `DELETE /reservations/{id}` → CANCELLED |
-| Dashboard | `GET /dashboard` gives `{ totalBooks, totalCopies, availableCopies, activeLoans, overdueLoans, activeMembers, activeReservations }` |
+| Dashboard | `GET /dashboard` gives `{ totalBooks, totalCopies, availableCopies, activeLoans, overdueLoans, activeMembers, activeReservations }` · `GET /dashboard/charts` gives `{ loanTrend: [{ date, onLoan, overdue }] (last 30 days), copyStatus: [{ label, count }], loansByCategory: [{ label, count }] }` |
 
 **Request bodies.** On `PUT`, send back the `version` you received; a stale one gets 409.
 
@@ -335,14 +335,14 @@ Base URL `http://localhost:8080/api`. JSON in and out, dates as `yyyy-MM-dd`. Ev
 
 ## 9. Testing and results
 
-`postman/library.postman_collection.json` runs 91 requests in 7 folders with 138 assertions. It signs in as each role, creates its own data with unique values, and can be re-run at any time. The staff logins are not stored in the collection. In Postman, set the collection variables `librarianUsername`, `librarianPassword`, `assistantUsername` and `assistantPassword`. From PowerShell:
+`postman/library.postman_collection.json` runs 92 requests in 7 folders with 144 assertions. It signs in as each role, creates its own data with unique values, and can be re-run at any time. The staff logins are not stored in the collection. In Postman, set the collection variables `librarianUsername`, `librarianPassword`, `assistantUsername` and `assistantPassword`. From PowerShell:
 
 ```powershell
 Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }
 npx newman run postman/library.postman_collection.json --env-var "librarianUsername=$env:LIBRARIAN_USERNAME" --env-var "librarianPassword=$env:LIBRARIAN_PASSWORD" --env-var "assistantUsername=$env:ASSISTANT_USERNAME" --env-var "assistantPassword=$env:ASSISTANT_PASSWORD"
 ```
 
-**Latest run: 91/91 requests and 138/138 assertions passed.** Frontend unit tests: 4/4 passed.
+**Latest run: 92/92 requests and 144/144 assertions passed.** Frontend unit tests: 4/4 passed.
 
 | Folder | Covers |
 |---|---|
@@ -383,7 +383,7 @@ Saved in [`docs/screenshots/`](docs/screenshots), taken from the running app on 
 | # | Files | Shows |
 |---|---|---|
 | 1 | `1-project-setup.png` | Project structure and configuration files (rendered from the repository) |
-| 2 | `2-dashboard.png` | Dashboard and navigation, signed in as the librarian |
+| 2 | `2-dashboard.png`, `2b-dashboard-charts.png` | Dashboard and navigation, signed in as the librarian; the three dashboard charts |
 | 3 | `3a-create-form.png`, `3b-created-record.png` | A valid create form and the saved record |
 | 4 | `4a-search-list.png`, `4b-detail-page.png` | Searchable list and a detail page |
 | 5 | `5a-edit-form.png`, `5b-updated-record.png` | Editing a record and the persisted values |
