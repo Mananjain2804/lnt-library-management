@@ -3,16 +3,17 @@ import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DashboardService, LoanService } from '../../services/resource-services';
 import { normalizeApiError } from '../../services/api-error';
-import { DashboardStats, Loan } from '../../models/library.models';
+import { DashboardCharts, DashboardStats, Loan } from '../../models/library.models';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { Alert } from '../../shared/alert/alert';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
+import { DashboardChartsComponent } from './dashboard-charts';
 
 import { AuthService } from '../../services/auth';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, PageHeader, Alert, StatusBadge],
+  imports: [RouterLink, PageHeader, Alert, StatusBadge, DashboardChartsComponent],
   template: `
     <app-page-header title="Operations Dashboard" subtitle="Live overview of catalogue and lending activity">
       <a routerLink="/circulation" class="btn btn-primary me-2">Issue / Return</a>
@@ -30,6 +31,7 @@ import { AuthService } from '../../services/auth';
           }
         </div>
       }
+      @if (charts(); as c) { <app-dashboard-charts [data]="c" /> }
       <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="h5 mb-0">Overdue loans</h3><a routerLink="/circulation" class="small">View circulation</a></div>
       <div class="table-responsive">
         <table class="table table-hover">
@@ -50,6 +52,7 @@ export class Dashboard implements OnInit {
   private dashboard = inject(DashboardService);
   private loans = inject(LoanService);
   stats = signal<DashboardStats | null>(null);
+  charts = signal<DashboardCharts | null>(null);
   overdue = signal<Loan[]>([]);
   loading = signal(true);
   error = signal('');
@@ -58,6 +61,7 @@ export class Dashboard implements OnInit {
       next: value => { this.stats.set(value); this.loadOverdue(); },
       error: (e: HttpErrorResponse) => this.fail(e)
     });
+    this.dashboard.charts().subscribe({ next: value => this.charts.set(value), error: (e: HttpErrorResponse) => this.fail(e) });
   }
   private loadOverdue() {
     this.loans.list({ overdue: true }).subscribe({

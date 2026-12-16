@@ -208,7 +208,45 @@
                 "exec": [
                   "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                   "const j = pm.response.json();",
-                  "pm.test(\"has counts\", () => pm.expect(j).to.include.keys(\"availableCopies\",\"activeLoans\",\"overdueLoans\"));"
+                  "pm.test(\"has counts\", () => pm.expect(j).to.include.keys(\"availableCopies\",\"activeLoans\",\"overdueLoans\"));",
+                  "pm.collectionVariables.set(\"stats\", JSON.stringify(j));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard charts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dashboard/charts"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const stats = JSON.parse(pm.collectionVariables.get(\"stats\"));",
+                  "const days = j.loanTrend, today = days[days.length - 1];",
+                  "pm.test(\"30 consecutive days, oldest first\", () => {",
+                  "  pm.expect(days).to.have.length(30);",
+                  "  days.slice(1).forEach((d, i) => pm.expect(Date.parse(d.date) - Date.parse(days[i].date)).to.eql(86400000));",
+                  "});",
+                  "pm.test(\"overdue is never more than on loan\", () => days.forEach(d => pm.expect(d.overdue).to.be.at.most(d.onLoan)));",
+                  "pm.test(\"today matches the dashboard counts\", () => {",
+                  "  pm.expect(today.onLoan).to.eql(stats.activeLoans);",
+                  "  pm.expect(today.overdue).to.eql(stats.overdueLoans);",
+                  "});",
+                  "pm.test(\"copy status covers every copy\", () => {",
+                  "  pm.expect(j.copyStatus.map(s => s.label)).to.eql([\"AVAILABLE\",\"ISSUED\",\"MAINTENANCE\",\"LOST\"]);",
+                  "  pm.expect(j.copyStatus.reduce((sum, s) => sum + s.count, 0)).to.eql(stats.totalCopies);",
+                  "  pm.expect(j.copyStatus[0].count).to.eql(stats.availableCopies);",
+                  "});",
+                  "pm.test(\"categories ranked, most borrowed first\", () => j.loansByCategory.slice(1).forEach((c, i) => pm.expect(c.count).to.be.at.most(j.loansByCategory[i].count)));"
                 ]
               }
             }

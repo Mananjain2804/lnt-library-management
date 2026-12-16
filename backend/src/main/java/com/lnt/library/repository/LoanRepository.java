@@ -22,6 +22,10 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
     @Query("select l.copy.book.bookId from Loan l where l.loanId = :loanId")
     Optional<Long> findBookId(Long loanId);
 
+    /** Loans that were out on at least one day between from and to (both inclusive). */
+    @Query("select l from Loan l where l.issueDate <= :to and (l.returnDate is null or l.returnDate > :from)")
+    List<Loan> outBetween(LocalDate from, LocalDate to);
+
     long countByLoanStatus(Loan.Status status);
 
     long countByLoanStatusAndDueDateBefore(Loan.Status status, LocalDate date);

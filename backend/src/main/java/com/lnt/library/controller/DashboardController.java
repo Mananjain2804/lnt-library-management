@@ -1,5 +1,6 @@
 package com.lnt.library.controller;
 
+import com.lnt.library.dto.DashboardCharts;
 import com.lnt.library.dto.DashboardStats;
 import com.lnt.library.service.DashboardService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,5 +18,10 @@ public class DashboardController {
     @GetMapping("/api/dashboard")
     public DashboardStats stats() {
         return service.stats();
+    }
+
+    @GetMapping("/api/dashboard/charts")
+    public DashboardCharts charts() {
+        return service.charts();
     }
 }

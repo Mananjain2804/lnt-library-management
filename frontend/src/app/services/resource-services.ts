@@ -1,12 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Book, Member, BookCopy, Loan, Reservation, DashboardStats } from '../models/library.models';
+import { Book, Member, BookCopy, Loan, Reservation, DashboardStats, DashboardCharts } from '../models/library.models';
 function params(filters: Record<string, string | number | boolean | null | undefined>): HttpParams {
   let value = new HttpParams();
   Object.entries(filters).forEach(([key, entry]) => { if (entry !== '' && entry !== null && entry !== undefined) value = value.set(key, String(entry)); });
   return value;
 }
-@Injectable({ providedIn: 'root' }) export class DashboardService { private http = inject(HttpClient); get() { return this.http.get<DashboardStats>('/api/dashboard'); } }
+@Injectable({ providedIn: 'root' }) export class DashboardService { private http = inject(HttpClient); get() { return this.http.get<DashboardStats>('/api/dashboard'); } charts() { return this.http.get<DashboardCharts>('/api/dashboard/charts'); } }
 @Injectable({ providedIn: 'root' }) export class BookService {
   private http = inject(HttpClient);
   list(q = '') { return this.http.get<Book[]>('/api/books', { params: params({ q }) }); }

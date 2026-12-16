@@ -21,6 +21,15 @@ public interface BookRepository extends JpaRepository<Book, Long> {
             order by b.title""")
     List<Book> search(String q);
 
+    /** [category, loan count] for every category, including ones never borrowed; most borrowed first. */
+    @Query("""
+            select b.category, count(l) from Book b
+            left join BookCopy c on c.book = b
+            left join Loan l on l.copy = c
+            group by b.category
+            order by count(l) desc, b.category""")
+    List<Object[]> loansByCategory();
+
     /**
      * SELECT ... FOR UPDATE on the title. Every issue / return / renew / reserve on a title takes this lock first,
      * so the availability and reservation counts those rules depend on cannot change underneath them.
