@@ -63,13 +63,10 @@ public class MemberService {
     }
 
     /**
-     * Status rules: only a librarian may change status; INACTIVE needs every loan returned;
+     * Status rules: INACTIVE needs every loan returned;
      * leaving ACTIVE cancels the member's holds, which would otherwise keep copies from other members.
      */
     private void applyStatusChange(Member member, Member.Status to) {
-        if (!Staff.isLibrarian()) {
-            throw Fail.forbidden("Only a librarian can change a member's status");
-        }
         if (to == Member.Status.INACTIVE && loans.existsByMemberMemberIdAndLoanStatus(member.getMemberId(), Loan.Status.ACTIVE)) {
             throw Fail.conflict("Member has active loans; return them before deactivating");
         }

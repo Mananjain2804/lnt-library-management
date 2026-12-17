@@ -9,7 +9,6 @@ import { Alert } from '../../shared/alert/alert';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 import { DashboardChartsComponent } from './dashboard-charts';
 
-import { AuthService } from '../../services/auth';
 
 @Component({
   selector: 'app-dashboard',
@@ -17,7 +16,7 @@ import { AuthService } from '../../services/auth';
   template: `
     <app-page-header title="Operations Dashboard" subtitle="Live overview of catalogue and lending activity">
       <a routerLink="/circulation" class="btn btn-primary me-2">Issue / Return</a>
-      @if (auth.isLibrarian()) { <a routerLink="/books/new" class="btn btn-outline-secondary">Add book</a> }
+      <a routerLink="/books/new" class="btn btn-outline-secondary">Add book</a>
     </app-page-header>
     <app-alert [message]="error()" type="danger" (dismiss)="error.set('')" />
     @if (loading()) { <div class="text-secondary py-5 text-center">Loading dashboard...</div> }
@@ -43,12 +42,11 @@ import { AuthService } from '../../services/auth';
           </tbody>
         </table>
       </div>
-      <div class="mt-4 d-flex gap-2"><a routerLink="/circulation" class="btn btn-outline-primary">Issue / Return</a>@if (auth.isLibrarian()) { <a routerLink="/books/new" class="btn btn-outline-secondary">Add book</a> }<a routerLink="/members/new" class="btn btn-outline-secondary">Register member</a></div>
+      <div class="mt-4 d-flex gap-2"><a routerLink="/circulation" class="btn btn-outline-primary">Issue / Return</a><a routerLink="/books/new" class="btn btn-outline-secondary">Add book</a><a routerLink="/members/new" class="btn btn-outline-secondary">Register member</a></div>
     }
   `
 })
 export class Dashboard implements OnInit {
-  auth = inject(AuthService);
   private dashboard = inject(DashboardService);
   private loans = inject(LoanService);
   stats = signal<DashboardStats | null>(null);

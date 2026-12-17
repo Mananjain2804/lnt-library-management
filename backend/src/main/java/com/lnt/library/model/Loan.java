@@ -30,7 +30,7 @@ public class Loan {
     @Enumerated(EnumType.STRING)
     private Status loanStatus = Status.ACTIVE;
 
-    /** Staff usernames, for accountability. Null on loans recorded before V3. */
+    /** Staff usernames from when the app had sign-in; null on newer loans and on loans before V3. */
     private String issuedBy;
     private String returnedBy;
 

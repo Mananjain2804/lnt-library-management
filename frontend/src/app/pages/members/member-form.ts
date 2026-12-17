@@ -8,7 +8,6 @@ import { MemberStatus } from '../../models/library.models';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { Alert } from '../../shared/alert/alert';
 import { FieldError } from '../../shared/field-error/field-error';
-import { AuthService } from '../../services/auth';
 
 @Component({
   selector:'app-member-form',
@@ -22,12 +21,12 @@ import { AuthService } from '../../services/auth';
       <div class="col-md-6"><label class="form-label" for="email">Email</label><input id="email" type="email" class="form-control" formControlName="email"><app-field-error [control]="form.controls.email" [serverError]="fieldErrors['email']||''" /></div>
       <div class="col-md-6"><label class="form-label" for="phone">Phone</label><input id="phone" class="form-control" formControlName="phone" placeholder="10 digits"><app-field-error [control]="form.controls.phone" [serverError]="fieldErrors['phone']||''" /></div>
       <div class="col-md-6"><label class="form-label" for="joinDate">Join date</label><input id="joinDate" type="date" class="form-control" formControlName="joinDate"><app-field-error [control]="form.controls.joinDate" [serverError]="fieldErrors['joinDate']||''" /></div>
-      @if(id && auth.isLibrarian()) { <div class="col-md-6"><label class="form-label" for="memberStatus">Status</label><select id="memberStatus" class="form-select" formControlName="memberStatus"><option>ACTIVE</option><option>SUSPENDED</option><option>INACTIVE</option></select></div> }
+      @if(id) { <div class="col-md-6"><label class="form-label" for="memberStatus">Status</label><select id="memberStatus" class="form-select" formControlName="memberStatus"><option>ACTIVE</option><option>SUSPENDED</option><option>INACTIVE</option></select></div> }
     </div></div><div class="card-footer d-flex gap-2"><button class="btn btn-primary" [disabled]="saving||form.invalid">{{saving?'Saving...':'Save member'}}</button><button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel</button></div></form>
   `
 })
 export class MemberForm implements OnInit {
-  private fb=inject(FormBuilder);private route=inject(ActivatedRoute);private router=inject(Router);private service=inject(MemberService);auth=inject(AuthService);
+  private fb=inject(FormBuilder);private route=inject(ActivatedRoute);private router=inject(Router);private service=inject(MemberService);
   id:number|null=null;version=0;saving=false;error=signal('');fieldErrors:Record<string,string>={};
   today=new Date().toLocaleDateString('en-CA');
   form=this.fb.nonNullable.group({

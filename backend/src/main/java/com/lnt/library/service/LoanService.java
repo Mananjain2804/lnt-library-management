@@ -93,7 +93,6 @@ public class LoanService {
         loan.setMember(member);
         loan.setIssueDate(today);
         loan.setDueDate(req.dueDate() != null ? req.dueDate() : today.plusDays(LOAN_DAYS));
-        loan.setIssuedBy(Staff.username());
         copy.setCopyStatus(BookCopy.Status.ISSUED);
         loans.saveAndFlush(loan);
         loan.setLoanNumber("LN-%04d".formatted(loan.getLoanId())); // sequential, never collides
@@ -137,7 +136,6 @@ public class LoanService {
         }
         loan.setLoanStatus(Loan.Status.RETURNED);
         loan.setReturnDate(LocalDate.now());
-        loan.setReturnedBy(Staff.username());
         loan.getCopy().setCopyStatus(damaged ? BookCopy.Status.MAINTENANCE : BookCopy.Status.AVAILABLE);
         loans.save(loan);
         if (!damaged) {

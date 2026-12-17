@@ -9,14 +9,13 @@ import { PageHeader } from '../../shared/page-header/page-header';
 import { Alert } from '../../shared/alert/alert';
 import { StatusBadge } from '../../shared/status-badge/status-badge';
 
-import { AuthService } from '../../services/auth';
 
 @Component({
   selector: 'app-book-detail',
   imports: [RouterLink, ReactiveFormsModule, PageHeader, Alert, StatusBadge],
   template: `
     <app-page-header [title]="book()?.title || 'Book detail'" subtitle="Title information and lending history">
-      @if (book() && auth.isLibrarian()) { <a [routerLink]="['/books',book()!.bookId,'edit']" class="btn btn-outline-primary me-2">Edit</a><a [routerLink]="['/copies/new']" [queryParams]="{bookId:book()!.bookId}" class="btn btn-primary">Add copy</a> }
+      @if (book()) { <a [routerLink]="['/books',book()!.bookId,'edit']" class="btn btn-outline-primary me-2">Edit</a><a [routerLink]="['/copies/new']" [queryParams]="{bookId:book()!.bookId}" class="btn btn-primary">Add copy</a> }
     </app-page-header>
     <app-alert [message]="error()" type="danger" (dismiss)="error.set('')" /><app-alert [message]="success()" type="success" (dismiss)="success.set('')" />
     @if (book(); as b) {
@@ -29,7 +28,6 @@ import { AuthService } from '../../services/auth';
   `
 })
 export class BookDetail implements OnInit {
-  auth = inject(AuthService);
   private route = inject(ActivatedRoute); private books = inject(BookService); private copiesApi = inject(CopyService); private membersApi = inject(MemberService); private reservationsApi = inject(ReservationService); private fb = inject(FormBuilder);
   book = signal<Book | null>(null); copies = signal<BookCopy[]>([]); reservations = signal<Reservation[]>([]); members = signal<Member[]>([]); error = signal(''); success = signal('');
   reserveForm = this.fb.group({ memberId: [null as number | null, Validators.required] });

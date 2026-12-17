@@ -24,10 +24,6 @@ final class Fail {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
-    static ResponseStatusException forbidden(String message) {
-        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
-    }
-
     /** Optimistic lock for request bodies that carry a version: an edit based on an old read is rejected. */
     static void checkVersion(Long sent, long current) {
         if (sent != null && sent != current) {

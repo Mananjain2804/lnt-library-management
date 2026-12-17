@@ -1,7 +1,6 @@
 # Production image for the Spring Boot API (used by Railway; works on any container host).
 # Build:  docker build -t library-api backend
-# Run:    docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... \
-#           -e LIBRARIAN_USERNAME=... -e LIBRARIAN_PASSWORD=... -e ASSISTANT_USERNAME=... -e ASSISTANT_PASSWORD=... library-api
+# Run:    docker run -p 8080:8080 -e DB_URL=... -e DB_USERNAME=... -e DB_PASSWORD=... library-api
 
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
