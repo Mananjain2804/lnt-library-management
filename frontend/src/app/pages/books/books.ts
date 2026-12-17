@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { BookService } from '../../services/resource-services';
 import { normalizeApiError } from '../../services/api-error';
 import { Book } from '../../models/library.models';
@@ -27,6 +27,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
   `
 })
 export class Books implements OnInit {
+  private req?: Subscription; // newest list request wins: an older, slower one is cancelled
   private service = inject(BookService);
   private search$ = new Subject<string>();
   books = signal<Book[]>([]);
@@ -41,7 +42,7 @@ export class Books implements OnInit {
     this.load();
   }
   search(event: Event) { this.search$.next((event.target as HTMLInputElement).value); }
-  load() { this.loading.set(true); this.service.list(this.query()).subscribe({ next: v => { this.books.set(v); this.loading.set(false); }, error: (e: HttpErrorResponse) => this.fail(e) }); }
+  load() { this.loading.set(true); this.req?.unsubscribe(); this.req = this.service.list(this.query()).subscribe({ next: v => { this.books.set(v); this.loading.set(false); }, error: (e: HttpErrorResponse) => this.fail(e) }); }
   askDelete(book: Book) { this.selected = book; this.deleteMessage = `Delete "${book.title}"?`; this.confirmOpen.set(true); }
   deleteConfirmed() { if (!this.selected) return; this.confirmOpen.set(false); this.service.delete(this.selected.bookId).subscribe({ next: () => { this.error.set(''); this.load(); }, error: (e: HttpErrorResponse) => this.fail(e) }); }
   fail(e: HttpErrorResponse) { this.loading.set(false); this.error.set(normalizeApiError(e).message); }

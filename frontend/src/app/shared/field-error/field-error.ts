@@ -15,6 +15,7 @@ import { startWith, switchMap } from 'rxjs';
 export class FieldError {
   control = input.required<AbstractControl>();
   serverError = input('');
+  patternMessage = input('Enter a valid value.');
   private changed = toSignal(toObservable(this.control).pipe(switchMap(c => c.events.pipe(startWith(null)))));
 
   message = computed(() => {
@@ -26,7 +27,7 @@ export class FieldError {
     if (control.hasError('email')) return 'Enter a valid email address.';
     if (control.hasError('minlength')) return `Minimum length is ${control.errors?.['minlength'].requiredLength}.`;
     if (control.hasError('maxlength')) return `Maximum length is ${control.errors?.['maxlength'].requiredLength}.`;
-    if (control.hasError('pattern')) return 'Enter a valid value.';
+    if (control.hasError('pattern')) return this.patternMessage();
     if (control.hasError('min')) return `Minimum value is ${control.errors?.['min'].min}.`;
     if (control.hasError('max')) return `Maximum value is ${control.errors?.['max'].max}.`;
     if (control.hasError('futureDate')) return 'Date cannot be in the future.';

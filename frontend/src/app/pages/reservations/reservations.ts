@@ -1,6 +1,7 @@
 import { Component,OnInit,inject,signal } from '@angular/core';
 import { FormBuilder,ReactiveFormsModule,Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { ReservationService,BookService,MemberService } from '../../services/resource-services';
 import { normalizeApiError } from '../../services/api-error';
 import { Reservation,Book,Member,ReservationStatus } from '../../models/library.models';
@@ -23,12 +24,13 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
   `
 })
 export class Reservations implements OnInit {
+  private req?: Subscription; // newest list request wins: an older, slower one is cancelled
   private fb=inject(FormBuilder);private api=inject(ReservationService);private booksApi=inject(BookService);private membersApi=inject(MemberService);
   reservations=signal<Reservation[]>([]);books=signal<Book[]>([]);members=signal<Member[]>([]);error=signal('');success=signal('');loading=signal(true);saving=false;status='ACTIVE';cancelOpen=signal(false);selected:Reservation|null=null;cancelMessage='';expiryDates:Record<number,string>={};
   form=this.fb.group({bookId:[null as number|null,Validators.required],memberId:[null as number|null,Validators.required]});
   ngOnInit(){this.booksApi.list().subscribe(v=>this.books.set(v));this.membersApi.list().subscribe(v=>this.members.set(v.filter(m=>m.memberStatus==='ACTIVE')));this.load();}
   setStatus(e:Event){this.status=(e.target as HTMLSelectElement).value;this.load();}
-  load(){this.loading.set(true);this.api.list({status:this.status||null}).subscribe({next:v=>{this.reservations.set(v);this.loading.set(false)},error:(e:HttpErrorResponse)=>this.fail(e)});}
+  load(){this.loading.set(true);this.req?.unsubscribe();this.req=this.api.list({status:this.status||null}).subscribe({next:v=>{this.reservations.set(v);this.loading.set(false)},error:(e:HttpErrorResponse)=>this.fail(e)});}
   create(){if(this.form.invalid)return;this.saving=true;this.error.set('');this.success.set('');const v=this.form.value;this.api.create({bookId:v.bookId,memberId:v.memberId}).subscribe({next:()=>{this.success.set('Reservation created.');this.saving=false;this.form.reset({bookId:null,memberId:null});this.load()},error:(e:HttpErrorResponse)=>{this.error.set(normalizeApiError(e).message);this.saving=false}});}
   setExpiry(id:number,e:Event){this.expiryDates[id]=(e.target as HTMLInputElement).value;}
   edit(r:Reservation){this.error.set('');this.success.set('');const expiry=this.expiryDates[r.reservationId]||r.expiryDate;this.api.update(r.reservationId,{expiryDate:expiry,reservationStatus:r.reservationStatus,version:r.version}).subscribe({next:()=>{this.success.set('Reservation expiry updated.');this.load()},error:(e:HttpErrorResponse)=>this.error.set(normalizeApiError(e).message)});}

@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject,debounceTime,distinctUntilChanged } from 'rxjs';
+import { Subject,Subscription,debounceTime,distinctUntilChanged } from 'rxjs';
 import { MemberService } from '../../services/resource-services';
 import { normalizeApiError } from '../../services/api-error';
 import { Member } from '../../models/library.models';
@@ -23,10 +23,11 @@ import { ConfirmDialog } from '../../shared/confirm-dialog/confirm-dialog';
   `
 })
 export class Members implements OnInit {
+  private req?: Subscription; // newest list request wins: an older, slower one is cancelled
   private service=inject(MemberService); private search$=new Subject<string>(); members=signal<Member[]>([]); query=signal(''); loading=signal(true); error=signal(''); confirmOpen=signal(false); selected:Member|null=null; deactivateMessage='';
   ngOnInit(){this.search$.pipe(debounceTime(300),distinctUntilChanged()).subscribe(q=>{this.query.set(q);this.load();});this.load();}
   search(e:Event){this.search$.next((e.target as HTMLInputElement).value);}
-  load(){this.loading.set(true);this.service.list(this.query()).subscribe({next:v=>{this.members.set(v);this.loading.set(false)},error:(e:HttpErrorResponse)=>this.fail(e)});}
+  load(){this.loading.set(true);this.req?.unsubscribe();this.req=this.service.list(this.query()).subscribe({next:v=>{this.members.set(v);this.loading.set(false)},error:(e:HttpErrorResponse)=>this.fail(e)});}
   ask(member:Member){this.selected=member;this.deactivateMessage=`Deactivate "${member.fullName}"?`;this.confirmOpen.set(true);}
   confirmed(){if(!this.selected)return;this.confirmOpen.set(false);this.error.set('');this.service.delete(this.selected.memberId).subscribe({next:()=>this.load(),error:(e:HttpErrorResponse)=>this.fail(e)});}
   fail(e:HttpErrorResponse){this.loading.set(false);this.error.set(normalizeApiError(e).message);}
