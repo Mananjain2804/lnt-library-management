@@ -1,16 +1,25 @@
+# Secrets: only the template is committed
 .env
-# deployment secrets (e.g. .env.railway); only the template is committed
 .env.*
 !.env.example
+
+# Build output and dependencies
 target/
 node_modules/
 dist/
+out-tsc/
+coverage/
 .angular/
+.vercel/
+
+# Editors and OS files
 .idea/
 .vscode/
 *.iml
+.DS_Store
+Thumbs.db
 
-# brief screenshots and the filled submission document are marked "LNT Construction Internal Use": keep them out of the repo
+# Brief and submission documents are marked "LNT Construction Internal Use": keep them out of the repo
 brief/
 submission/
 .claude/
